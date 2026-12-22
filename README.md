@@ -2,7 +2,7 @@
 
 A lightweight C/C++/Objective-C++ translation layer that intercepts **Intel XeSS 3** Super Resolution (`libxess.dll`) and Frame Generation (`libxess_fg.dll`) calls and routes them to Apple **Metal 4 / MetalFX** (`MTL4FXTemporalScaler` & `MTL4FXFrameInterpolator`).
 
-Built around a shared `unified_upscaler.h` abstraction so **FSR 4** and **DLSS 5** frontends can be added later on top of the exact same Metal 4 backend.
+Built around a shared `unified_upscaler.h` abstraction so **FSR** and **DLSS** frontends can be added on top of the exact same Metal 4 backend.
 
 ## Translation Mapping
 
