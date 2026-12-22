@@ -11,7 +11,9 @@ jobs:
     name: Core Math & Frontend Unit Tests (Linux)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Clone repository (SHA-256 compatible)
+        run: |
+          git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
 
       - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -26,7 +28,10 @@ jobs:
     name: Build & Verify Windows Proxy DLLs
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Clone repository (SHA-256 compatible)
+        shell: pwsh
+        run: |
+          git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
 
       - name: Configure CMake (MSVC x64)
         run: cmake -B build -A x64
@@ -69,7 +74,9 @@ jobs:
     name: Build & Type-Check Metal 4 Backend (macOS 26)
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - name: Clone repository (SHA-256 compatible)
+        run: |
+          git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
 
       - name: Check Xcode & SDK Version
         run: |
