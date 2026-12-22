@@ -5,6 +5,7 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   linux-unit-tests:
@@ -71,8 +72,8 @@ jobs:
             build/Release/libxess_fg.dll
 
   macos-metal4-backend:
-    name: Build & Type-Check Metal 4 Backend (macOS 26)
-    runs-on: macos-26
+    name: Build & Type-Check Metal 4 Backend (macOS Intel)
+    runs-on: macos-15-intel
     steps:
       - name: Clone repository (SHA-256 compatible)
         run: |
