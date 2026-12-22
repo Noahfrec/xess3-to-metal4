@@ -1,0 +1,102 @@
+name: Verify XeSS 3 to Metal 4 Translation Layer
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  linux-unit-tests:
+    name: Core Math & Frontend Unit Tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run Translation Tests
+        run: ctest --test-dir build --output-on-failure
+
+  windows-proxy-dlls:
+    name: Build & Verify Windows Proxy DLLs
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure CMake (MSVC x64)
+        run: cmake -B build -A x64
+
+      - name: Build Proxy DLLs & Tests
+        run: cmake --build build --config Release
+
+      - name: Run Unit Tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Verify Required DLL Exports
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $dumpbin = Get-ChildItem -Path "$vsPath\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -match "Hostx64\\x64" } | Select-Object -First 1 -ExpandProperty FullName
+
+          $srExports = & $dumpbin /EXPORTS build\Release\libxess.dll | Out-String
+          if ($srExports -notmatch "xessD3D12Execute" -or $srExports -notmatch "xessD3D12Init") {
+            Write-Error "Missing required XeSS-SR exports in libxess.dll!"
+            exit 1
+          }
+
+          $fgExports = & $dumpbin /EXPORTS build\Release\libxess_fg.dll | Out-String
+          if ($fgExports -notmatch "xefgSwapChainD3D12CreateContext" -or $fgExports -notmatch "xefgSwapChainD3D12TagFrameResource") {
+            Write-Error "Missing required XeSS-FG exports in libxess_fg.dll!"
+            exit 1
+          }
+          Write-Host "Verified libxess.dll and libxess_fg.dll export tables successfully."
+
+      - name: Upload Windows DLL Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-xess3-proxy-dlls
+          path: |
+            build/Release/libxess.dll
+            build/Release/libxess_fg.dll
+
+  macos-metal4-backend:
+    name: Build & Type-Check Metal 4 Backend (macOS 26)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Xcode & SDK Version
+        run: |
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+
+      - name: Configure & Build Metal 4 Backend
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+
+      - name: Run Unit Tests on macOS
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Compile Metal Compute Shader (.metallib)
+        run: |
+          if ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then
+            echo "Metal Toolchain not pre-installed; downloading..."
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          xcrun -sdk macosx metal -c src/backend/normalize_mv.metal -o build/normalize_mv.air
+          xcrun -sdk macosx metallib build/normalize_mv.air -o build/normalize_mv.metallib
+
+      - name: Upload macOS Metal 4 Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-metal4-backend
+          path: |
+            build/libmetal4_upscaler.dylib
+            build/normalize_mv.metallib
